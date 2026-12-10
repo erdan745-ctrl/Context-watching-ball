@@ -55,10 +55,10 @@ DEFAULT_SETTINGS: dict[str, Any] = {
 _TRANSCRIPT_CACHE: dict[str, tuple[int, int, dict[str, Any]]] = {}
 
 
-def load_settings(path: Path = SETTINGS_PATH) -> dict[str, Any]:
-    if path.is_file():
+def load_settings() -> dict[str, Any]:
+    if SETTINGS_PATH.is_file():
         try:
-            data = json.loads(path.read_text(encoding="utf-8"))
+            data = json.loads(SETTINGS_PATH.read_text(encoding="utf-8"))
             if isinstance(data, dict):
                 merged = dict(DEFAULT_SETTINGS)
                 merged.update(data)
@@ -129,8 +129,6 @@ def parse_transcript(conv_id: str, transcript_path: Path, mtime_ns: int, size: i
                 except Exception:
                     continue
 
-                if not isinstance(entry, dict):
-                    continue
                 step_idx = entry.get("step_index")
                 if first_step_index is None and isinstance(step_idx, int):
                     first_step_index = step_idx
@@ -343,19 +341,13 @@ def enrich_conversation(parsed: dict[str, Any], settings: dict[str, Any]) -> dic
     }
 
 
-def collect_telemetry(
-    requested_conv_id: str | None = None,
-    auto_follow: bool = True,
-    *,
-    brain_dir: Path = BRAIN_DIR,
-    settings_path: Path = SETTINGS_PATH,
-) -> dict[str, Any]:
-    settings = load_settings(settings_path)
+def collect_telemetry(requested_conv_id: str | None = None, auto_follow: bool = True) -> dict[str, Any]:
+    settings = load_settings()
     candidates: list[tuple[int, int, str, Path]] = []
 
-    if brain_dir.is_dir():
+    if BRAIN_DIR.is_dir():
         try:
-            with os.scandir(brain_dir) as it:
+            with os.scandir(BRAIN_DIR) as it:
                 for entry in it:
                     if not entry.is_dir() or not UUID_RE.match(entry.name):
                         continue
@@ -397,7 +389,7 @@ def collect_telemetry(
 
     # Also support explicitly requested ID outside top 18
     if requested_conv_id and requested_conv_id not in by_id and UUID_RE.match(requested_conv_id):
-        tpath = brain_dir / requested_conv_id / ".system_generated" / "logs" / "transcript.jsonl"
+        tpath = BRAIN_DIR / requested_conv_id / ".system_generated" / "logs" / "transcript.jsonl"
         try:
             st = tpath.stat()
             parsed = parse_transcript(requested_conv_id, tpath, st.st_mtime_ns, st.st_size)
@@ -425,7 +417,7 @@ def collect_telemetry(
         "active": active,
         "conversations": conversations,
         "thresholds": settings.get("thresholds", DEFAULT_SETTINGS["thresholds"]),
-        "settingsPath": str(settings_path),
+        "settingsPath": str(SETTINGS_PATH),
     }
 
 

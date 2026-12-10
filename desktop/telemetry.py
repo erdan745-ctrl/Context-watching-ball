@@ -1,6 +1,7 @@
 """Normalize both local log formats for the desktop orb."""
 
 from dataclasses import dataclass
+import json
 import os
 from pathlib import Path
 import sys
@@ -13,7 +14,7 @@ if not getattr(sys, "frozen", False):
     sys.path.insert(0, str(METER / "bin"))
 import context_meter_mcp as antigravity
 
-SOURCES = {"codex": "Codex", "antigravity": "Antigravity"}
+SOURCES = {"codex": "Codex", "antigravity": "Gemini"}
 DEFAULT_CODEX_BUDGET = 160_000
 
 
@@ -36,6 +37,7 @@ class Reading:
     series: tuple[int, ...] = ()
     compaction: str = ""
     side_question: bool = False
+    updated_at: float = 0
 
 
 @dataclass(frozen=True)
@@ -95,7 +97,7 @@ class Telemetry:
         readings = []
         recent = self.codex.recent(folder, locked_id=locked_id)
         titles = self.codex.titles(folder)
-        for _, session in recent:
+        for updated_at, session in recent:
             usage = session.usage
             cache = None
             if usage and usage.input and usage.cached is not None:
@@ -111,6 +113,7 @@ class Telemetry:
                 cumulative=usage.total if usage else None,
                 series=tuple(session.samples),
                 compaction="pending" if session.compact_pending else "",
+                updated_at=updated_at / 1_000_000_000,
             ))
         return readings
 
@@ -118,33 +121,46 @@ class Telemetry:
     def read_antigravity(folder, locked_id):
         installed = Path.home() / ".gemini" / "config" / "plugins" / "context-meter" / "settings.json"
         settings_path = installed if installed.is_file() else METER / "settings.json"
-        snapshot = antigravity.collect_telemetry(
-            locked_id, auto_follow=not locked_id, brain_dir=folder, settings_path=settings_path,
-        )
-        active = snapshot["active"]
-        raw_sessions = snapshot["conversations"].copy()
-        if active:
-            for index, raw in enumerate(raw_sessions):
-                if raw["conversationId"] == active["conversationId"]:
-                    raw_sessions[index] = active
-                    break
-            else:
-                raw_sessions.append(active)
+        try:
+            settings = json.loads(settings_path.read_text(encoding="utf-8"))
+        except (OSError, ValueError):
+            settings = {}
+        settings = {**antigravity.DEFAULT_SETTINGS, **settings} if isinstance(settings, dict) else antigravity.DEFAULT_SETTINGS
+        thresholds = antigravity.DEFAULT_SETTINGS["thresholds"] | settings["thresholds"]
+        settings = {**settings, "thresholds": thresholds}
+        logs = []
+        for directory in folder.iterdir():
+            if not antigravity.UUID_RE.fullmatch(directory.name):
+                continue
+            path = directory / ".system_generated" / "logs" / "transcript.jsonl"
+            try:
+                stat = path.stat()
+            except OSError:
+                continue
+            if stat.st_size:
+                logs.append((stat.st_mtime_ns, path, stat.st_size, directory.name))
+        logs.sort(key=lambda log: log[0], reverse=True)
+        chosen = logs[:18]
+        if locked_id and not any(conversation_id == locked_id for _, _, _, conversation_id in chosen):
+            chosen.extend(log for log in logs[18:] if log[3] == locked_id)
 
         readings = []
-        for raw in raw_sessions:
+        for mtime, path, size, conversation_id in chosen:
+            parsed = antigravity.parse_transcript(conversation_id, path, mtime, size)
+            raw = antigravity.enrich_conversation(parsed, settings)
             used = raw["usedTokens"] if raw["level"] != "idle" else None
+            estimated = raw.get("isEstimatedPostCompact", False)
             readings.append(Reading(
-                thread_id=raw["conversationId"],
+                thread_id=conversation_id,
                 title=raw["title"],
                 model=raw["model"] if used is not None else "",
                 used=used,
                 window=raw["windowTokens"] if used is not None else None,
                 budget=raw["peakBudgetTokens"],
-                cache=raw.get("cacheHitPct") if used is not None and not raw["isEstimatedPostCompact"] else None,
-                series=tuple(point["used"] for point in raw.get("series", [])),
-                compaction="estimated" if raw["isEstimatedPostCompact"] else "",
+                cache=raw.get("cacheHitPct") if used is not None and not estimated else None,
+                series=tuple(point["used"] for point in raw["series"]),
+                compaction="estimated" if estimated else "",
                 side_question=raw["isSideQuestion"],
+                updated_at=mtime / 1_000_000_000,
             ))
-        thresholds = antigravity.DEFAULT_SETTINGS["thresholds"] | snapshot["thresholds"]
         return readings, thresholds
