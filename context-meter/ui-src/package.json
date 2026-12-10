@@ -1,0 +1,13 @@
+{
+  "name": "context-meter-ui",
+  "version": "2.2.0",
+  "private": true,
+  "description": "UI source builder for Antigravity Context Meter MCP App",
+  "scripts": {
+    "build": "node build.mjs"
+  },
+  "dependencies": {
+    "@modelcontextprotocol/ext-apps": "^2.0.4",
+    "esbuild": "^0.28.2"
+  }
+}

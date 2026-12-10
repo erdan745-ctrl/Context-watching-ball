@@ -1,0 +1,16 @@
+# macOS
+.DS_Store
+*.swp
+
+# Built macOS app bundle (rebuild locally via context-orb/build.sh)
+context-orb/ContextOrb.app/
+
+# Node / UI build artifacts
+node_modules/
+package-lock.json
+check_bundle.mjs
+
+# Python / temp files
+__pycache__/
+*.pyc
+*.tmp

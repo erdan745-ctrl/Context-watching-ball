@@ -1,0 +1,50 @@
+{
+  "default_window_tokens": 1000000,
+  "default_peak_budget_tokens": 200000,
+  "model_profiles": [
+    {
+      "match": "gemini",
+      "window_tokens": 1000000,
+      "peak_budget_tokens": 200000
+    },
+    {
+      "match": "claude.*1m",
+      "window_tokens": 1000000,
+      "peak_budget_tokens": 200000
+    },
+    {
+      "match": "claude",
+      "window_tokens": 200000,
+      "peak_budget_tokens": 100000
+    },
+    {
+      "match": "gpt-4\\.1",
+      "window_tokens": 1000000,
+      "peak_budget_tokens": 200000
+    },
+    {
+      "match": "gpt-5|codex",
+      "window_tokens": 400000,
+      "peak_budget_tokens": 160000
+    },
+    {
+      "match": "o1|o3|o4",
+      "window_tokens": 200000,
+      "peak_budget_tokens": 100000
+    },
+    {
+      "match": "gpt-4o",
+      "window_tokens": 128000,
+      "peak_budget_tokens": 64000
+    }
+  ],
+  "thresholds": {
+    "warm_budget_ratio": 0.5,
+    "compact_budget_ratio": 0.8,
+    "reset_budget_ratio": 1.15,
+    "warm_window_ratio": 0.25,
+    "compact_window_ratio": 0.4,
+    "reset_window_ratio": 0.6
+  },
+  "bar_width": 10
+}

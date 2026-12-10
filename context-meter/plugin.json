@@ -1,0 +1,12 @@
+{
+  "name": "context-meter",
+  "displayName": "Context Meter",
+  "description": "Live Context Window, recommended peak-performance budget gauge (200k for 1M models / 100k for 200k models), and KV cache hit rate dashboard in the right side pane with zero polling token overhead.",
+  "version": "2.2.0",
+  "author": "local",
+  "suggestedPrompts": [
+    "打开 Context Meter 右侧仪表盘查看当前上下文水位",
+    "查看我当前会话的 Token 占用、KV Cache 命中率与压缩建议",
+    "打开 Context Meter 对比我最近几个活跃会话的上下文水位"
+  ]
+}
