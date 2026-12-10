@@ -1,6 +1,6 @@
-# Context Watching Ball · 防降智上下文悬浮球
+# Context Watching Ball · **防降智**上下文悬浮球
 
-查看 **Google Antigravity** 和 **OpenAI Codex** 本地会话的上下文用量。跨平台版沿用原版的液面悬浮球和右侧仪表翼，性能水位、硬窗口占比和当前 Token 一眼可见。仪表翼的会话行标注 `Codex` 或 `Gemini`。监控读取本地日志，无需 API 密钥。
+查看 **Google Antigravity** 和 **OpenAI Codex** 本地会话的上下文用量。跨平台版沿用原版的液面悬浮球和右侧仪表翼，性能水位、硬窗口占比和当前 Token 一眼可见。仪表翼的会话行标注 `Codex` 或 `Gemini`。不能等到模型主动压缩，这时候已经降智很久了
 
 | 版本 | macOS | Windows |
 | --- | --- | --- |
