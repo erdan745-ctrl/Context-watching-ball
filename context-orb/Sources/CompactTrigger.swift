@@ -159,11 +159,30 @@ final class CompactTrigger {
         targetBundle: String?,
         completion: @escaping (Bool) -> Void
     ) {
+        typeCompactCommand(targetBundle: targetBundle) { typed, restoreIME in
+            guard typed else {
+                restoreIME()
+                completion(false)
+                return
+            }
+            postKey(keyCode: CGKeyCode(kVK_Return), flags: [])
+
+            // Antigravity inserts a command chip, which needs a second Return to submit.
+            DispatchQueue.main.asyncAfter(deadline: .now() + 0.26) {
+                let ok = NSWorkspace.shared.frontmostApplication?.bundleIdentifier == targetBundle
+                if ok { postKey(keyCode: CGKeyCode(kVK_Return), flags: []) }
+                DispatchQueue.main.asyncAfter(deadline: .now() + 0.14, execute: restoreIME)
+                completion(ok)
+            }
+        }
+    }
+
+    static func typeCompactCommand(targetBundle: String?,
+                                   completion: @escaping (Bool, @escaping () -> Void) -> Void) {
         guard NSWorkspace.shared.frontmostApplication?.bundleIdentifier == targetBundle else {
-            completion(false)
+            completion(false, {})
             return
         }
-
         // Save current keyboard input source (e.g., Chinese Pinyin) and switch temporarily to ASCII
         // so `/` does not turn into `、` and `compact` does not enter a Pinyin candidate bar.
         let savedSource = TISCopyCurrentKeyboardInputSource()?.takeRetainedValue()
@@ -202,27 +221,9 @@ final class CompactTrigger {
 
         let afterTyping = initialDelay + Double(keys.count) * keyInterval
 
-        // Wait 320ms for Antigravity's `/` slash-command autocomplete menu to filter to `/compact`,
-        // then press Return to accept the structured `/compact` command chip.
+        // Give the slash-command picker time to filter before the caller confirms.
         DispatchQueue.main.asyncAfter(deadline: .now() + afterTyping + 0.32) {
-            guard NSWorkspace.shared.frontmostApplication?.bundleIdentifier == targetBundle else {
-                restoreIME()
-                completion(false)
-                return
-            }
-            postKey(keyCode: CGKeyCode(kVK_Return), flags: [])
-
-            // Wait 260ms for Lexical to commit the `/compact` chip, then press Return to submit.
-            DispatchQueue.main.asyncAfter(deadline: .now() + 0.26) {
-                let ok = (NSWorkspace.shared.frontmostApplication?.bundleIdentifier == targetBundle)
-                if ok {
-                    postKey(keyCode: CGKeyCode(kVK_Return), flags: [])
-                }
-                DispatchQueue.main.asyncAfter(deadline: .now() + 0.14) {
-                    restoreIME()
-                }
-                completion(ok)
-            }
+            completion(NSWorkspace.shared.frontmostApplication?.bundleIdentifier == targetBundle, restoreIME)
         }
     }
 

@@ -1,9 +1,11 @@
 """Qt port of context-orb/Sources/OrbView.swift."""
 
-from math import pi, sin
+from math import pi
+from pathlib import Path
+import sys
 
 from PySide6.QtCore import QPointF, QRectF, Qt, QTimer, Signal
-from PySide6.QtGui import QColor, QFont, QLinearGradient, QPainter, QPainterPath, QPen, QRadialGradient
+from PySide6.QtGui import QColor, QFont, QLinearGradient, QPainter, QPainterPath, QPen, QPixmap
 from PySide6.QtWidgets import QAbstractButton, QApplication
 
 LEVELS = {
@@ -96,7 +98,12 @@ class Orb(QAbstractButton):
         self.wing_expanded = wing_expanded
         self.resize_wing()
 
+        root = Path(getattr(sys, "_MEIPASS", Path(__file__).resolve().parent.parent))
+        self.skins = {level: QPixmap(str(root / "desktop" / "skin" / f"{level}.png")) for level in LEVELS}
+        if any(skin.isNull() for skin in self.skins.values()):
+            raise RuntimeError("Missing exported AppKit orb textures")
         self.level = "idle"
+        self.feedback = ""
         self.reading = None
         self.provider = "Codex"
         self.budget = 1
@@ -130,7 +137,7 @@ class Orb(QAbstractButton):
         super().hideEvent(event)
 
     def animate(self):
-        self.phase = (self.phase + 0.09) % (200 * pi)
+        self.phase = (self.phase + (0.24 if self.feedback == "清理中" else 0.09)) % (2 * pi)
         self.ripple = min(1, self.ripple + 0.055)
         use = self.reading.used if self.reading else None
         capacity = self.reading.window if self.reading else None
@@ -285,58 +292,30 @@ class Orb(QAbstractButton):
             halo = radius + self.ripple * 12
             painter.setPen(QPen(faded(accent, (1 - self.ripple) * 0.72), 2.4 * (1 - self.ripple * 0.5)))
             painter.drawEllipse(center, halo, halo)
-        if self.level in ("compact", "reset"):
-            breath = (sin(self.phase * 0.83) + 1) / 2
-            halo = radius + 2.5 + breath * 4.2
-            strength = 0.42 if self.level == "reset" else 0.28
-            painter.setPen(QPen(faded(accent, strength * (1 - breath * 0.45)), 2.2))
-            painter.drawEllipse(center, halo, halo)
-
-        painter.setPen(Qt.NoPen)
-        painter.setBrush(QColor(0, 0, 0, 65))
-        painter.drawEllipse(rect.adjusted(-1, 1, 1, 3))
-        clip = QPainterPath()
-        clip.addEllipse(rect)
-        glow = QRadialGradient(center, radius * 1.1, center + QPointF(-10, -12))
-        glow.setColorAt(0, QColor(36, 41, 56, 245))
-        glow.setColorAt(1, QColor(15, 18, 28, 250))
-        painter.fillPath(clip, glow)
-        painter.save()
-        painter.setClipPath(clip)
-        water = rect.bottom() - rect.height() * min(0.96, max(0.08, self.fill))
-        self.draw_wave(painter, rect, water - 1.5, 3.4, 0.11, -self.phase * 0.72 + 1.6,
-                       faded(accent, 0.42), faded(accent, 0.24))
-        self.draw_wave(painter, rect, water, 4.0, 0.095, self.phase,
-                       faded(accent, 0.86), faded(accent.darker(154), 0.92))
-        gloss = QRectF(rect.x() + 8, center.y() - 6 - rect.height() * 0.40, rect.width() - 16, rect.height() * 0.40)
-        highlight = QPainterPath()
-        highlight.addEllipse(gloss)
-        painter.fillPath(highlight, glass(gloss.topLeft(), gloss.bottomLeft(), faded(WHITE, 0.24), faded(WHITE, 0)))
-        painter.restore()
-
-        painter.setBrush(Qt.NoBrush)
-        painter.setPen(QPen(faded(accent, 0.94 if hover else 0.72), 2.0 if hover else 1.6))
-        painter.drawEllipse(rect.adjusted(0.8, 0.8, -0.8, -0.8))
+        # Each tile comes from the original OrbView's AppKit drawing code.
+        tile = 88
+        frame = round(self.phase / (2 * pi) * 16) % 16
+        fill = min(20, max(0, round(self.fill * 20)))
+        source = QRectF(frame * tile, fill * tile, tile, tile)
+        extent = tile * radius / 34
+        destination = QRectF(center.x() - extent / 2, center.y() - extent / 2, extent, extent)
+        painter.setRenderHint(QPainter.SmoothPixmapTransform)
+        painter.drawPixmap(destination, self.skins[self.level], source)
+        if self.feedback == "清理中":
+            painter.setPen(QPen(faded(WHITE, 0.95), 2.4, Qt.SolidLine, Qt.RoundCap))
+            painter.drawArc(rect.adjusted(1.5, 1.5, -1.5, -1.5), round(self.phase / pi * 180 * 16), 145 * 16)
         reading = self.reading
         used = reading.used if reading else None
         prefix = "~" if reading and reading.compaction == "estimated" else ""
         primary = f"{prefix}{used / self.budget:.0%}" if used is not None else "--"
         secondary = f"{prefix}{tokens(used)}" if used is not None else "空闲"
+        if self.feedback:
+            primary, secondary = self.feedback, self.provider
         self.draw_ball_text(painter, center, primary, secondary)
         if not self.wing_expanded:
             painter.setFont(font(7.5, QFont.Medium))
             painter.setPen(faded(WHITE, 0.72))
             painter.drawText(QRectF(center.x() - 24, center.y() + 19, 48, 10), Qt.AlignCenter, self.provider)
-
-    @staticmethod
-    def draw_wave(painter, rect, water, amplitude, wavelength, phase, top, bottom):
-        path = QPainterPath(QPointF(rect.left() - 1, rect.bottom()))
-        for step in range(0, int(rect.width()) + 3, 2):
-            path.lineTo(rect.left() + step, water - sin(step * wavelength + phase) * amplitude)
-        path.lineTo(rect.right() + 2, rect.bottom())
-        path.closeSubpath()
-        fill = glass(QPointF(rect.left(), water - amplitude - 4), rect.bottomLeft(), top, bottom)
-        painter.fillPath(path, fill)
 
     @staticmethod
     def draw_ball_text(painter, center, primary, secondary):

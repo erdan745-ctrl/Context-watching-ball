@@ -38,6 +38,7 @@ class Reading:
     compaction: str = ""
     side_question: bool = False
     updated_at: float = 0
+    compaction_count: int = 0
 
 
 @dataclass(frozen=True)
@@ -114,6 +115,7 @@ class Telemetry:
                 series=tuple(session.samples),
                 compaction="pending" if session.compact_pending else "",
                 updated_at=updated_at / 1_000_000_000,
+                compaction_count=session.compaction_count,
             ))
         return readings
 
@@ -162,5 +164,6 @@ class Telemetry:
                 compaction="estimated" if estimated else "",
                 side_question=raw["isSideQuestion"],
                 updated_at=mtime / 1_000_000_000,
+                compaction_count=raw['compactionCount'],
             ))
         return readings, thresholds

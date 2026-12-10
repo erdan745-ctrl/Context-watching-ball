@@ -50,6 +50,7 @@ class Session:
     window: int | None = None
     subagent: bool = False
     compact_pending: bool = False
+    compaction_count: int = 0
     usage: Usage | None = None
     samples: deque[int] = field(default_factory=lambda: deque(maxlen=28))
 
@@ -66,6 +67,8 @@ class Session:
         elif kind == "turn_context":
             self.model = text(payload.get("model")) or self.model
         elif kind == "compacted" or (kind == "event_msg" and event == "context_compacted"):
+            if not self.compact_pending:
+                self.compaction_count += 1
             self.compact_pending = True
         elif kind == "event_msg" and event == "task_started":
             self.window = count(payload.get("model_context_window")) or self.window

@@ -9,6 +9,7 @@ final class PopoverViewController: NSViewController {
     var onOpenAccessibility: (() -> Void)?
     var onToggleWing: (() -> Void)?
     var onQuit: (() -> Void)?
+    var sourceLabel: String?
 
     private var snapshot: TelemetrySnapshot?
     private var statusMessage: String?
@@ -34,6 +35,10 @@ final class PopoverViewController: NSViewController {
     override func loadView() {
         let root = NSView(frame: NSRect(x: 0, y: 0, width: 338, height: 430))
         self.view = root
+        if let sourceLabel {
+            headerTitle.stringValue = "Context Orb · \(sourceLabel)"
+            compactBtn.title = "⚡ 立即压缩 \(sourceLabel) 会话"
+        }
 
         stackView.orientation = .vertical
         stackView.alignment = .leading
@@ -246,7 +251,7 @@ final class PopoverViewController: NSViewController {
             heroSub.stringValue = "等待对话日志"
             statusBadge.stringValue = "空闲"
             metricsLine.stringValue = ""
-            recLabel.stringValue = "在 Antigravity 发送一条消息后自动开始监控。"
+            recLabel.stringValue = "在 \(sourceLabel ?? "Antigravity") 发送一条消息后自动开始监控。"
             return
         }
 
@@ -260,19 +265,23 @@ final class PopoverViewController: NSViewController {
         heroSub.stringValue = "/ \(fmtTokens(active.peakBudgetTokens)) (\(prefix)\(pct)%)"
 
         let targetHint = active.isSideQuestion ? "/btw 侧边问答" : "主对话"
-        compactBtn.title = "⚡ 立即压缩「\(targetHint)」（或双击悬浮球）"
+        compactBtn.title = "⚡ 立即压缩「\(sourceLabel ?? targetHint)」（或双击悬浮球）"
 
         progressBar.fraction = CGFloat(min(1.0, max(0.0, active.budgetRatio)))
         progressBar.fillColor = col
 
         let cacheStr = active.isEstimatedPostCompact ? "重建中" : String(format: "%.0f%%", active.cacheHitPct)
-        let winPctStr = String(format: "%.1f%%", active.windowRatio * 100)
+        let winPctStr = active.windowTokens > 0 ? String(format: "%.1f%%", active.windowRatio * 100) : "—"
         metricsLine.stringValue = "窗口 \(winPctStr) · 缓存 \(cacheStr) · \(active.turnsCount)轮/\(active.compactionCount)压"
         diagLabel.stringValue = diagLineText
         recLabel.stringValue = active.recommendation
 
         if !CompactTrigger.isAccessibilityTrusted(prompt: false) {
-            bannerLabel.stringValue = "辅助功能未生效（升级后旧签名已失效）：请在系统设置 → 辅助功能中选中 ContextOrb，点下方「−」删除后，再点「+」重新添加并重启悬浮球。"
+            if sourceLabel == "Codex" {
+                bannerLabel.stringValue = "辅助功能未生效。请在系统设置 → 辅助功能中添加 CodexContextOrb。升级后如权限失效，请移除旧条目再添加。"
+            } else {
+                bannerLabel.stringValue = "辅助功能未生效（升级后旧签名已失效）：请在系统设置 → 辅助功能中选中 ContextOrb，点下方「−」删除后，再点「+」重新添加并重启悬浮球。"
+            }
             bannerLabel.isHidden = false
             bannerBtn.isHidden = false
         } else if let msg = statusMessage, !msg.isEmpty {
@@ -286,7 +295,8 @@ final class PopoverViewController: NSViewController {
 
         // Budget preset buttons
         currentProfileBucket = active.profileBucket
-        let presets = active.profileBucket == "200k" ? [80, 100, 120, 150] : [150, 180, 200, 250, 300]
+        let presets = sourceLabel == "Codex" ? [100, 120, 160, 200, 250]
+            : (active.profileBucket == "200k" ? [80, 100, 120, 150] : [150, 180, 200, 250, 300])
         let curK = Int(round(Double(active.peakBudgetTokens) / 1000.0))
         budgetRow.arrangedSubviews.forEach { $0.removeFromSuperview() }
         for k in presets {

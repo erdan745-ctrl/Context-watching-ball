@@ -22,37 +22,55 @@ jobs:
             artifact: ContextWatchingBall-macOS-Apple-Silicon
           - runner: macos-15-intel
             artifact: ContextWatchingBall-macOS-Intel
-    env:
-      PYTHONPATH: desktop
-      QT_QPA_PLATFORM: offscreen
     steps:
       - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6
       - uses: actions/setup-python@ece7cb06caefa5fff74198d8649806c4678c61a1 # v6
         with:
           python-version: '3.12'
-      - run: python -m pip install -r desktop/requirements.txt pyinstaller==6.22.3
-      - run: python -m unittest discover -s desktop/tests -v
-      - run: python desktop/context_orb.py --smoke-test
-      - name: Package the desktop app
-        run: >-
-          python -m PyInstaller --noconfirm --clean --windowed --onedir
-          --name ContextWatchingBall --paths context-meter/bin
-          --add-data "context-meter/settings.json:context-meter" desktop/context_orb.py
-      - name: Launch the bundled Windows app
+      - name: Install Windows dependencies
         if: runner.os == 'Windows'
-        shell: pwsh
         run: |
+          python -m pip install -r desktop/requirements.txt pyinstaller==6.22.3
+          python -c "from comtypes.client import GetModule; GetModule('UIAutomationCore.dll')"
+      - name: Test and package the Windows app
+        if: runner.os == 'Windows'
+        env:
+          PYTHONPATH: desktop
+          QT_QPA_PLATFORM: offscreen
+        run: |
+          python -m unittest discover -s desktop/tests -v
+          python desktop/context_orb.py --smoke-test
+          python -m PyInstaller --noconfirm --clean --windowed --onedir --name ContextWatchingBall --paths context-meter/bin --add-data "context-meter/settings.json:context-meter" --add-data "desktop/skin:desktop/skin" --collect-submodules comtypes.gen desktop/context_orb.py
           $orb = Start-Process "dist/ContextWatchingBall/ContextWatchingBall.exe" -ArgumentList "--smoke-test" -PassThru
           if (-not $orb.WaitForExit(30000)) {
             $orb.Kill()
             throw "ContextWatchingBall smoke test timed out"
           }
           exit $orb.ExitCode
-      - name: Launch and archive the bundled macOS app
+      - name: Build and archive both AppKit editions
         if: runner.os == 'macOS'
+        env:
+          DESKTOP_ARTIFACT: ${{ matrix.artifact }}
         run: |
-          dist/ContextWatchingBall.app/Contents/MacOS/ContextWatchingBall --smoke-test
-          ditto -c -k --sequesterRsrc --keepParent dist/ContextWatchingBall.app "${{ matrix.artifact }}.zip"
+          ./context-orb/build.sh
+          ./context-orb/build.sh --codex
+          compression="$(mktemp -d)"
+          curl --fail --silent --show-error --location \
+            https://github.com/facebook/zstd/releases/download/v1.5.7/zstd-1.5.7.tar.gz -o "$compression/zstd.tar.gz"
+          printf '%s  %s\n' eb33e51f49a15e023950cd7825ca74a4a2b43db8354825ac24fc1b7ee09e6fa3 "$compression/zstd.tar.gz" | shasum -a 256 -c
+          tar -xzf "$compression/zstd.tar.gz" -C "$compression"
+          make -C "$compression/zstd-1.5.7/programs" -j2 zstd HAVE_ZLIB=0 HAVE_LZMA=0 HAVE_LZ4=0
+          cp "$compression/zstd-1.5.7/programs/zstd" context-orb/CodexContextOrb.app/Contents/MacOS/zstd
+          mkdir -p context-orb/CodexContextOrb.app/Contents/Resources/zstd
+          cp "$compression/zstd-1.5.7/LICENSE" context-orb/CodexContextOrb.app/Contents/Resources/zstd/
+          codesign --force --deep --sign - context-orb/CodexContextOrb.app
+          codesign --verify --deep --strict context-orb/ContextOrb.app
+          codesign --verify --deep --strict context-orb/CodexContextOrb.app
+          python desktop/tests/check_native_codex.py
+          mkdir -p "$DESKTOP_ARTIFACT"
+          ditto context-orb/ContextOrb.app "$DESKTOP_ARTIFACT/ContextOrb.app"
+          ditto context-orb/CodexContextOrb.app "$DESKTOP_ARTIFACT/CodexContextOrb.app"
+          ditto -c -k --sequesterRsrc --keepParent "$DESKTOP_ARTIFACT" "$DESKTOP_ARTIFACT.zip"
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7
         if: runner.os == 'Windows'
         with:

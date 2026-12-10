@@ -17,11 +17,25 @@ final class OrbView: NSView {
     var onRightClick: ((NSEvent) -> Void)?
     var onToggleWing: (() -> Void)?
     var onDragFinished: ((NSPoint) -> Void)?
-    var isPopoverShown: (() -> Bool)?
+    var sourceLabel: String?
 
     var wingExpanded: Bool = true {
         didSet { needsDisplay = true }
     }
+
+    #if ORB_SKIN_EXPORT
+    private var renderingSkin = false
+
+    func renderSkin(level: ContextLevel, fill: CGFloat, phase: CGFloat) {
+        renderingSkin = true
+        animTimer?.invalidate()
+        wingExpanded = false
+        self.level = level
+        displayFill = fill
+        wavePhase = phase
+        pulsePhase = phase * 0.83
+    }
+    #endif
 
     private var activeTelemetry: ConversationTelemetry?
     private var followSource: FollowSource = .recentFallback
@@ -179,7 +193,10 @@ final class OrbView: NSView {
 
         let accent = accentColor()
         let center = orbCenter
-        let radius: CGFloat = wingExpanded ? (isHovered ? 35.0 : 34.0) : (isHovered ? 33.5 : 32.0)
+        var radius: CGFloat = wingExpanded ? (isHovered ? 35.0 : 34.0) : (isHovered ? 33.5 : 32.0)
+        #if ORB_SKIN_EXPORT
+        if renderingSkin { radius = 34.0 }
+        #endif
 
         // 1. Draw the right glass wing FIRST so the circular orb overlaps seamlessly on top of its left edge
         if wingExpanded {
@@ -245,7 +262,7 @@ final class OrbView: NSView {
                 .font: NSFont.systemFont(ofSize: 12, weight: .medium),
                 .foregroundColor: NSColor.white.withAlphaComponent(0.70),
             ]
-            ("等待 Antigravity 对话数据…" as NSString).draw(at: NSPoint(x: leftX, y: 46), withAttributes: attrs)
+            ("等待 \(sourceLabel ?? "Antigravity") 对话数据…" as NSString).draw(at: NSPoint(x: leftX, y: 46), withAttributes: attrs)
             drawCollapseChevron(in: ctx)
             return
         }
@@ -345,9 +362,11 @@ final class OrbView: NSView {
             .font: NSFont.systemFont(ofSize: 9.5, weight: .regular),
             .foregroundColor: NSColor.white.withAlphaComponent(0.60),
         ]
-        let winLabel = "硬窗口占比（\(fmtTokens(active.windowTokens)) 上限）"
+        let winLabel = active.windowTokens > 0
+            ? "硬窗口占比（\(fmtTokens(active.windowTokens)) 上限）" : "硬窗口占比（窗口未知）"
         (winLabel as NSString).draw(at: NSPoint(x: leftX, y: 32), withAttributes: subLabelAttrs)
-        let winPctStr = String(format: "%@%.1f%%", prefix, active.windowRatio * 100.0)
+        let winPctStr = active.windowTokens > 0
+            ? String(format: "%@%.1f%%", prefix, active.windowRatio * 100.0) : "—"
         let wpSize = (winPctStr as NSString).size(withAttributes: pctAttrs)
         (winPctStr as NSString).draw(at: NSPoint(x: rightX - wpSize.width, y: 32), withAttributes: pctAttrs)
 
@@ -362,7 +381,8 @@ final class OrbView: NSView {
         )
 
         // --- Row 4: Micro session & follow indicator + collapse chevron ---
-        let tag = active.isSideQuestion ? "[btw]" : "[主]"
+        let tag = sourceLabel.map { active.isSideQuestion ? "\($0) [btw]" : $0 }
+            ?? (active.isSideQuestion ? "[btw]" : "[主]")
         let tagCol = active.isSideQuestion
             ? NSColor(calibratedRed: 0.48, green: 0.78, blue: 0.98, alpha: 0.92)
             : NSColor.white.withAlphaComponent(0.55)
@@ -596,6 +616,9 @@ final class OrbView: NSView {
         }
 
         // 7. Center readout
+        #if ORB_SKIN_EXPORT
+        if renderingSkin { return }
+        #endif
         drawCenterLabels(center: center)
     }
 
@@ -762,28 +785,25 @@ final class OrbView: NSView {
         if event.clickCount >= 2 {
             pendingSingleClick?.cancel()
             pendingSingleClick = nil
-            onDoubleClick?()
-            return
-        }
-
-        if isPopoverShown?() == true {
-            pendingSingleClick?.cancel()
-            pendingSingleClick = nil
-            onSingleClick?()
+            if event.clickCount == 2 { onDoubleClick?() }
             return
         }
 
         pendingSingleClick?.cancel()
         let work = DispatchWorkItem { [weak self] in
+            self?.pendingSingleClick = nil
             self?.onSingleClick?()
         }
         pendingSingleClick = work
-        DispatchQueue.main.asyncAfter(deadline: .now() + 0.23, execute: work)
+        DispatchQueue.main.asyncAfter(deadline: .now() + NSEvent.doubleClickInterval, execute: work)
     }
 
     override func rightMouseDown(with event: NSEvent) {
         pendingSingleClick?.cancel()
         pendingSingleClick = nil
+    }
+
+    override func rightMouseUp(with event: NSEvent) {
         onRightClick?(event)
     }
 }

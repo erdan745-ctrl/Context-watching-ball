@@ -4,6 +4,7 @@
 
 # Built macOS app bundle (rebuild locally via context-orb/build.sh)
 context-orb/ContextOrb.app/
+context-orb/CodexContextOrb.app/
 
 # Node / UI build artifacts
 node_modules/

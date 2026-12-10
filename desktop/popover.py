@@ -79,7 +79,7 @@ class Popover(QFrame):
         body.addWidget(self.recommendation)
 
         self.compact = QPushButton("打开会话 · /compact")
-        self.compact.clicked.connect(controller.compact_help)
+        self.compact.clicked.connect(controller.trigger_compact)
         body.addWidget(self.compact)
 
         body.addWidget(label("性能上限阈值（80% 橙色压缩点）", 10.5, QFont.Medium))
@@ -146,7 +146,7 @@ class Popover(QFrame):
         painter.end()
         return QIcon(image)
 
-    def show_reading(self, snapshot, source, locked, budget, level):
+    def show_reading(self, snapshot, source, locked, budget, level, compact_notice=""):
         active = snapshot.active
         color, state = LEVELS[level]
         follow = "已锁定" if locked else "活跃跟随"
@@ -174,9 +174,9 @@ class Popover(QFrame):
             hint = "压缩后等待新的 Token 样本，当前为上次读数。"
         elif active and active.compaction == "estimated":
             hint = "当前为压缩后估算，下一笔模型响应会更新。"
-        self.recommendation.setText(snapshot.status or (hint if active else "等待对话数据…"))
-        self.compact.setText("打开 Codex 会话" if source == "codex" else "如何执行 /compact")
-        self.compact.setEnabled(bool(active) or source != "codex")
+        self.recommendation.setText(compact_notice or snapshot.status or (hint if active else "等待对话数据…"))
+        self.compact.setText("⚡ 立即压缩当前会话（或双击悬浮球）")
+        self.compact.setEnabled(bool(active))
         if source == "codex":
             presets = [100, 120, 160, 200, 250]
         elif active and active.window and active.window < 900_000:

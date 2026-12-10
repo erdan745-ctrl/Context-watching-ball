@@ -68,11 +68,12 @@ class TelemetryTest(unittest.TestCase):
             stream.write(line({"type": "compacted", "payload": {}}))
             stream.write(new_sample[:60])
         pending = self.reader.read("codex", self.root, None).active
-        self.assertEqual((pending.used, pending.compaction), (150_100, "pending"))
+        self.assertEqual((pending.used, pending.compaction, pending.compaction_count), (150_100, "pending", 1))
         with path.open("ab") as stream:
             stream.write(new_sample[60:])
         updated = self.reader.read("codex", self.root, None).active
         self.assertEqual((updated.used, updated.series, updated.compaction), (20_100, (150_100, 20_100), ""))
+        self.assertEqual(updated.compaction_count, 1)
 
     def test_codex_reads_multiple_zstd_frames_and_can_lock_older_session(self):
         compressor = zstandard.ZstdCompressor()
