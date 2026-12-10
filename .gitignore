@@ -14,3 +14,9 @@ check_bundle.mjs
 __pycache__/
 *.pyc
 *.tmp
+
+# Cross-platform desktop build
+/.venv/
+/build/
+/dist/
+/ContextWatchingBall.spec
