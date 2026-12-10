@@ -1,94 +1,96 @@
-# Antigravity Context Meter & Context Orb
+# Context Watching Ball · 上下文悬浮球
 
-一套面向 **Google Antigravity** 的实时上下文水位监控与一键压缩工具集，解决长对话注意力稀释（Context Rot / 防降智）问题，包含两个共享同一套配置与遥测逻辑的组件：
+查看 **Google Antigravity** 和 **OpenAI Codex** 本地会话的上下文用量。跨平台版沿用原版的液面悬浮球和右侧仪表翼，性能水位、硬窗口占比和当前 Token 一眼可见。仪表翼的会话行标注 `Codex` 或 `Gemini`。监控读取本地日志，无需 API 密钥。
 
-1. **`context-orb/` — macOS 原生悬浮加速球（`ContextOrb.app`）**
-   - 置顶毛玻璃液面波动悬浮球 + 可折叠右侧仪表翼（实时展示当前 Token、单轮增量、性能水位、硬窗口占比与会话标签）。
-   - **双击悬浮球一键触发真实 `/compact`**：自动识别当前焦点或绑定会话属于 **主对话** 还是 **`/btw` 侧边问答**，通过 Carbon `TIS` 临时绕过中文输入法，真实键入 `/compact` 并提交指令芯片，不篡改剪贴板。
-   - **自动跟随对话切换**：通过 macOS Accessibility（`AXUIElement`）匹配当前 Antigravity 窗口内可见内容，在侧边栏切换对话或切换主对话/`/btw` 时自动同步，也支持单击悬浮球手动锁定任意会话。
-   - **零依赖构建**：纯 Swift（AppKit + ApplicationServices + Carbon）单脚本编译。
+| 版本 | macOS | Windows |
+| --- | --- | --- |
+| **Antigravity 版（Gemini）** | 跨平台悬浮球、原生悬浮球、侧边栏插件 | 跨平台悬浮球 |
+| **Codex 版** | 跨平台悬浮球 | 跨平台悬浮球 |
 
-2. **`context-meter/` — Antigravity 2.0 MCP App 侧边栏插件**
-   - 常驻右侧辅助栏（Side Pane）或全局视图，每 2.5 秒增量读取 `~/.gemini/antigravity/brain/*/.system_generated/logs/transcript.jsonl` 真实 API Token 用量与 KV Cache 命中率。
-   - 后台轮询工具声明 `visibility: ["app"]`，**对模型零 Token 污染**。
-   - 支持 `/compact` 后即时 `CHECKPOINT` 估算回落、Token 增长折线图、多会话对比切换与面板内动态调参。
+## 安装跨平台悬浮球
 
----
+打开 [GitHub Actions 的 Desktop builds](https://github.com/erdan745-ctrl/Context-watching-ball/actions/workflows/desktop.yml)，在最近一次成功运行的 **Artifacts** 下载对应系统的构建。
 
-## 防降智水位设计（性能上限 vs 硬窗口）
+- **Windows 10/11 x64** 解压整个目录，双击 `ContextWatchingBall.exe`。程序需要同目录的运行库，请保留解压后的目录结构。
+- **macOS 13+** 选 Apple Silicon 或 Intel。解压外层下载，再解压里面的应用压缩包，打开 `ContextWatchingBall.app`。Actions 构建未做 Apple 公证。
 
-1M 硬窗口模型（如 Gemini / Claude 1M）不能等到 40%（400k）才压缩，绝对 Token 量到达 `160k ~ 200k` 后推理锐度与规则遵循度就会明显下滑。
+也可以安装 [Python 3.12](https://www.python.org/downloads/) 后在仓库根目录运行源码。
 
-因此本工具提供双标尺（可在悬浮球弹窗、插件设置或 `settings.json` 随时调整）：
-
-| 模型硬窗口 | 默认性能上限 (`peak_budget_tokens`) | 🟢 满血区 (`<50%`) | 🟡 注意区 (`50%~80%`) | 🟠 建议 `/compact` (`80%~115%`) | 🔴 建议开新会话 (`>115%`) |
-| :--- | :---: | :---: | :---: | :---: | :---: |
-| **1M 模型** | `200k` | `< 100k` | `100k ~ 160k` | `160k ~ 230k` | `> 230k` |
-| **200K 模型** | `100k` | `< 50k` | `50k ~ 80k` | `80k ~ 115k` | `> 115k` |
-
----
-
-## 快速安装与使用
-
-### 1. 安装 Antigravity 侧边栏插件（`context-meter`）
-
-`context-meter/ui/app.html` 已内置预构建产物，直接复制插件目录即可使用（依赖 Python 3 标准库，无需额外 pip 包）：
+<details>
+<summary>macOS 终端</summary>
 
 ```bash
-mkdir -p ~/.gemini/config/plugins
-cp -R context-meter ~/.gemini/config/plugins/context-meter
+python3.12 -m venv .venv
+.venv/bin/python -m pip install -r desktop/requirements.txt
+.venv/bin/python desktop/context_orb.py
 ```
 
-然后在 Antigravity 中：
-- 刷新或重启 MCP 插件（Plugins Manager 中启用 `context-meter`）；
-- 点击右侧辅助栏顶部的 **`+`** → 选择 **`Context Meter`** 固定常驻。
+</details>
 
-如需自行修改并重新打包插件前端 UI（`ui-src/`）：
+<details>
+<summary>Windows PowerShell</summary>
+
+```powershell
+py -3.12 -m venv .venv
+.\.venv\Scripts\python.exe -m pip install -r desktop/requirements.txt
+.\.venv\Scripts\python.exe desktop\context_orb.py
+```
+
+</details>
+
+## 使用两个版本
+
+1. 在 Antigravity 或 Codex 打开本地对话，发一条消息让客户端写入 Token 用量。
+2. 右键悬浮球，在菜单里选 **Codex** 或 **Gemini**。从源码运行时，也可用 `--source codex` 或 `--source antigravity` 指定启动来源。
+3. 单击悬浮球查看详情。保持 **活跃跟随** 会显示最近有用量记录的会话，点击列表中的会话可以锁定。球可以拖动，仪表翼右下角的箭头可折叠或展开仪表翼。
+4. 在 Codex 模式可点 **打开 Codex 会话** 跳转到对应的本地桌面会话。跨平台版使用客户端的命令菜单压缩，在目标会话的输入框键入并执行 `/compact`。macOS 的 Antigravity 原生悬浮球另支持双击触发。
+
+### 日志位置
+
+| 来源 | macOS 默认目录 | Windows 默认目录 | 读取的数据 |
+| --- | --- | --- | --- |
+| Antigravity | `~/.gemini/antigravity/brain` | `%USERPROFILE%\.gemini\antigravity\brain` | 各会话的 `.system_generated/logs/transcript.jsonl` |
+| Codex | `~/.codex` | `%USERPROFILE%\.codex` | `sessions/` 中的 `rollout-*.jsonl` 和 `rollout-*.jsonl.zst` |
+
+可以从右键菜单选择 **选择日志目录** 指向其他位置。Codex 请选择包含 `sessions` 的目录，也可在启动前设置 `CODEX_HOME`。Antigravity 请选择 `brain` 目录，也可在启动前设置 `ANTIGRAVITY_BRAIN_DIR`。如果 Codex 在 WSL 中运行，可选择 Windows 能访问的 WSL 日志目录，例如 `\\wsl.localhost\Ubuntu\home\your-name\.codex`。数据随客户端写盘刷新，只有云端记录的会话不会出现在列表里。
+
+### 如何看水位
+
+- **当前 Token** Codex 使用最近一笔 `last_token_usage.total_tokens`，会话累计用量另行显示。Antigravity 使用最近一笔模型响应的输入、缓存读取及输出 Token，总览会标明压缩后的估算。
+- **窗口占比** Codex 使用日志上报的模型窗口，窗口大小未知时显示 **—**。Antigravity 使用 `context-meter/settings.json` 中的模型档位，安装了侧边栏插件时优先使用插件的配置。
+- **性能水位** 当前用量除以可调的提醒预算。Codex 默认 160k，Antigravity 由模型配置决定。默认在预算的 50%、80%、115% 或窗口的 25%、40%、60% 提醒，以较先触发者为准。可用详情弹窗的预设或右键菜单里的 **设置性能预算** 修改，这些阈值用于提醒，客户端自行管理上下文。
+- **压缩后** Codex 保留上一笔读数并提示正在等待新的 Token 样本。Antigravity 收到 `CHECKPOINT` 后先显示估算，下一笔真实响应写盘后更新。
+
+## Antigravity 的 macOS 原生组件
+
+### 原生悬浮球
+
+需要 macOS 13+ 和 Xcode Command Line Tools。在仓库根目录执行：
 
 ```bash
-cd context-meter/ui-src
-npm install
-npm run build
+./context-orb/build.sh
+open context-orb/ContextOrb.app
 ```
 
-### 2. 编译并启动 macOS 悬浮球（`context-orb`）
+在 **系统设置 → 隐私与安全性 → 辅助功能** 中允许 `ContextOrb.app`。授权后可跟随 Antigravity 当前可见会话，双击触发主对话或 `/btw` 的 `/compact`。重新编译后若权限失效，从列表移除旧条目，再添加新生成的应用并重启。
 
-环境要求：macOS 13+、Xcode Command Line Tools（`swiftc`）。
+### 侧边栏插件
+
+需要 Antigravity 2.0 和可通过 `python3` 启动的 Python。插件附带打包好的页面。在仓库根目录执行：
 
 ```bash
-cd context-orb
-./build.sh
-open ContextOrb.app
+mkdir -p ~/.gemini/config/plugins/context-meter
+cp -R context-meter/. ~/.gemini/config/plugins/context-meter/
 ```
 
-**开启 macOS 辅助功能权限（用于自动跟随窗口切换 & 双击触发 `/compact`）：**
-1. 打开 **系统设置 → 隐私与安全性 → 辅助功能**；
-2. 点击左下角 **`+`**，选中生成的 `context-orb/ContextOrb.app` 并打开开关；
-3. 若重新执行 `./build.sh` 编译（ad-hoc 签名变化导致 macOS TCC 校验刷新），请先在辅助功能列表中选中 `ContextOrb` 点击 **`−`** 删除旧条目，再点 **`+`** 重新添加后重启应用。
+重启或刷新 Antigravity 的插件列表，启用 **Context Meter**，在右侧辅助栏用 **+** 添加仪表盘。插件内也可以调整 Antigravity 的模型预算。升级插件前可备份修改过的 `settings.json`。
 
----
+## 开发
 
-## 目录结构
+- [`desktop/`](desktop/) 跨平台悬浮球与 Codex 日志解析
+- [`context-orb/`](context-orb/) Antigravity 的 Swift/AppKit 原生悬浮球
+- [`context-meter/`](context-meter/) Antigravity 的 MCP 仪表盘、遥测解析及模型设置
 
-```text
-.
-├── context-orb/                     # macOS 原生悬浮球 (Swift)
-│   ├── build.sh                     # 编译打包 ContextOrb.app
-│   └── Sources/
-│       ├── main.swift               # 浮窗生命周期、菜单栏状态项与后台轮询
-│       ├── OrbView.swift            # 液面波动悬浮球 + 右侧毛玻璃仪表翼
-│       ├── PopoverView.swift        # 单击弹出面板（会话切换、阈值预设、AX 诊断）
-│       ├── Telemetry.swift          # transcript.jsonl 增量解析与 post-compact 估算
-│       ├── AntigravityInspector.swift # macOS AXUIElement 窗口跟随与主/btw 输入框定位
-│       └── CompactTrigger.swift     # Carbon TIS 切 ASCII + 真实键击触发 /compact
-└── context-meter/                   # Antigravity 2.0 MCP App 插件
-    ├── plugin.json                  # 插件元信息
-    ├── mcp_config.json              # stdio MCP 启动配置
-    ├── settings.json                # 共享模型配置与水位阈值（与悬浮球共用）
-    ├── bin/context_meter_mcp.py     # Python 3 零依赖 MCP Server
-    ├── ui/app.html                  # 预构建单文件 MCP App 前端
-    └── ui-src/                      # 前端 TypeScript 源码与 esbuild 打包脚本
-        ├── app.ts
-        ├── build.mjs
-        └── package.json
-```
+GitHub Actions 在 Windows x64、macOS Apple Silicon 和 macOS Intel 上运行遥测测试，并打包、启动检查跨平台悬浮球。macOS 下也可用 `./context-orb/build.sh` 验证原生构建。
+
+参考 [Codex 桌面端会话链接](https://learn.chatgpt.com/docs/app/commands#deep-links)、[Codex Token 用量定义](https://github.com/openai/codex/blob/main/codex-rs/tui/src/token_usage.rs)和 [Antigravity 上下文文档](https://antigravity.google/docs/learn/context-and-tokens/)。
