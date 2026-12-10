@@ -7,6 +7,12 @@
 | **Antigravity 版（Gemini）** | 跨平台悬浮球、原生悬浮球、侧边栏插件 | 跨平台悬浮球 |
 | **Codex 版** | 跨平台悬浮球 | 跨平台悬浮球 |
 
+## 界面预览
+
+| 悬浮球与右侧仪表翼 | 单击详情与会话切换面板 |
+| :---: | :---: |
+| <img src="assets/context-orb-wing.jpg" alt="悬浮球与右侧仪表翼" width="480" /> | <img src="assets/context-orb-popover.jpg" alt="单击详情与会话切换面板" width="290" /> |
+
 ## 安装跨平台悬浮球
 
 打开 [GitHub Actions 的 Desktop builds](https://github.com/erdan745-ctrl/Context-watching-ball/actions/workflows/desktop.yml)，在最近一次成功运行的 **Artifacts** 下载对应系统的构建。
